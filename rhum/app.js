@@ -81,6 +81,9 @@ function drawBl(b,x,y,w){var q=bl(b),sc=w/24;ctx.save();ctx.translate(x,y);ctx.s
 function blSvg(b,w){var q=bl(b),id='bc'+(++bid);return '<svg class="bl" width="'+w+'" height="'+Math.round(w*28/24)+'" viewBox="0 0 24 28" aria-hidden="true"><defs><clipPath id="'+id+'"><path d="'+SHIELD+'"/></clipPath></defs><path d="'+SHIELD+'" fill="'+q.f+'"/><g clip-path="url(#'+id+')"><path d="'+DIV[q.d]+'" fill="'+q.t+'"/></g><path d="'+SHIELD+'" fill="none" stroke="var(--ink)" stroke-width="1.2"/></svg>';}
 function pad(n){return (n<10?'0':'')+n;}
 function vis(b){return filter==='ALL'||b.cls===filter;}
+var FC='',RETV=false;
+function shown(b){return vis(b)&&(!b.ret||RETV||(sel&&sel.id===b.id));}
+function farB(b){return (!!FC&&b.cls!==FC)||(RETV&&!b.ret);}
 
 var SPD=[.5,1,2,4,8],spI=1,rp=null,FULLV=null,rafId=0,TL={t0:0,t1:0};
 function cutHist(H,T){var n=H.length,i=0;if(H[0].t>=T)return [H[0]];while(i<n&&H[i].t<=T)i++;var a=H.slice(0,i);if(i>=n)return a;
@@ -93,7 +96,7 @@ function tgt(vb,F,fr,pad,kmax){var L=vb[0],hv=Math.max(120,H-170-(rp?170:110)),g
   var sx=Math.max(a[3]-a[2],2.5)*pad,sy=Math.max(a[1]-a[0],2.5)*pad,k=Math.max(F.k,Math.min(kmax,Math.min((W-48)/sx,hv/sy)));
   return {lon:.5*((a[2]+a[3])/2)+.5*L.lon,m:.5*((a[0]+a[1])/2)+.5*my(L.lat),k:k};}
 function followCam(snap){
-  var top=170,bot=rp?170:110,F=rp.full||FULLV||{lon:v.lon,my:v.my,k:v.k},f,c;
+  var top=120,bot=rp?170:110,F=rp.full||FULLV||{lon:v.lon,my:v.my,k:v.k},f,c;
   f=snap?1:.12;
   var sb=rp.selMode&&sel?boats.filter(function(b){return b.id===sel.id;})[0]:null;
   if(sb){var kT=rp.kSel||14,T0={lon:sb.lon,my:my(sb.lat)-(bot-top)/2/kT,k:kT};
@@ -115,7 +118,7 @@ function updateSpd(){var el=document.getElementById('tSpd'),b=null;
   if(!b){el.hidden=true;return;}el.hidden=false;var k=b.sog,n=(sel&&sel.id===b.id)?b.name:'Leader \u00b7 '+b.name;
   var w=windOn?windAt(b.lat,b.lon,wtime()):null,wt=w?'<small class="wd">Wind '+w.spd.toFixed(0)+' kn \u00b7 '+(w.spd*1.852).toFixed(0)+' km/h from '+CPT[Math.round(w.dir/22.5)%16]+'</small>':'';
   el.innerHTML='<div class="sn"><b>'+n.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</b>'+wt+'</div><span>'+(k==null?'\u2013':k.toFixed(1))+'<small>kn</small> \u00b7 '+(k==null?'\u2013':(k*1.852).toFixed(1))+'<small>km/h</small></span>';}
-function updateTL(){updateFresh();updateRpBtn();var pb=document.getElementById('tPlay'),pl=!!(rp&&rp.playing);if(pb.dataset.p!==(pl?'1':'0')){pb.dataset.p=pl?'1':'0';pb.innerHTML=pl?'&#10074;&#10074;':'&#9654;';pb.setAttribute('aria-label',pl?'Pause':'Replay the race');}document.getElementById('app').classList.toggle('mv',!!rp);updateSpd();if(!(TL.t1>TL.t0))return;var T=rp?rp.t:TL.t1;
+function updateTL(){updateSum();updateFresh();updateRpBtn();var pb=document.getElementById('tPlay'),pl=!!(rp&&rp.playing);if(pb.dataset.p!==(pl?'1':'0')){pb.dataset.p=pl?'1':'0';pb.innerHTML=pl?'&#10074;&#10074;':'&#9654;';pb.setAttribute('aria-label',pl?'Pause':'Replay the race');}document.getElementById('app').classList.toggle('mv',!!rp);updateSpd();if(!(TL.t1>TL.t0))return;var T=rp?rp.t:TL.t1;
   document.getElementById('tR').value=Math.round((T-TL.t0)/(TL.t1-TL.t0)*2000);
   document.getElementById('tD').textContent='Day '+dayNo(T)+' \u00b7 '+new Date(T).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','')+(ESTEND&&T<ESTEND?' \u00b7 est.':'');}
 function mkRp(t,playing,selMode){var k=14;
@@ -127,8 +130,8 @@ var camAnim=0;
 function flyTo(lon,m,k,ms){cancelAnimationFrame(camAnim);var a={lon:v.lon,my:v.my,k:v.k},t0=performance.now();ms=ms||700;
   function st(now){var f=Math.min(1,(now-t0)/ms),e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;v.lon=a.lon+(lon-a.lon)*e;v.my=a.my+(m-a.my)*e;v.k=Math.exp(Math.log(a.k)+(Math.log(k)-Math.log(a.k))*e);draw();if(f<1)camAnim=requestAnimationFrame(st);}
   camAnim=requestAnimationFrame(st);}
-function centerOn(b,k){k=k||v.k;var top=170,bot=dockH()+12;flyTo(b.lon,my(b.lat)-(bot-top)/2/k,k);}
-function goLive(){cancelAnimationFrame(rafId);var was=!!rp;if(REC)setTimeout(stopRec,400);setTimeout(updateFresh,0);if(rp){rp=null;}if(was){selCompact=!!sel;listOpen=false;}document.getElementById('clkL').textContent='Last position';tick(true);updateTL();}
+function centerOn(b,k){k=k||v.k;var top=120,bot=dockH()+12;flyTo(b.lon,my(b.lat)-(bot-top)/2/k,k);}
+function goLive(){cancelAnimationFrame(rafId);var was=!!rp;if(REC)setTimeout(stopRec,400);setTimeout(updateFresh,0);if(rp){rp=null;}if(was){selCompact=false;listOpen=false;}document.getElementById('clkL').textContent='Last position';tick(true);updateTL();}
 function endReplay(){goLive();}
 function rpStep(now){if(!rp||!rp.playing)return;var dt=Math.min(50,now-rp.last);rp.last=now;rp.t+=dt*36000*SPD[spI];
   if(rp.t>=rp.t1){goLive();return;}
@@ -191,9 +194,11 @@ function X(lon){return W/2+(lon-v.lon)*v.k;}
 function Y(lat){return H/2-(my(lat)-v.my)*v.k;}
 function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;draw();}
 function poly(pts){ctx.beginPath();pts.forEach(function(p,i){var x=X(p[1]),y=Y(p[0]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});}
+var LBLS=[];
+function blabel(b,txt,x,y,size,col){label(txt,x,y,size,col);var w=ctx.measureText(txt).width;LBLS.push({id:b.id,x:x-4,y:y-size-2,w:w+8,h:size+8});}
 function label(txt,x,y,size,col,align){ctx.font='italic 700 '+size+'px "Barlow Condensed","Arial Narrow",sans-serif';ctx.textAlign=align||'left';ctx.lineWidth=4;ctx.strokeStyle=css['--labline'];ctx.lineJoin='round';ctx.strokeText(txt,x,y);ctx.fillStyle=col;ctx.fillText(txt,x,y);}
 /* ---------- wind (Open-Meteo model data, hourly) ---------- */
-var WIND=null,windOn=(lsGet('rdr_wind')!=='0'),WST6=6,WLA=[8,14,20,26,32,38,44,50,56],WLO=[-68,-62,-56,-50,-44,-38,-32,-26,-20,-14,-8,-2,4],WBAD=false;
+var WIND=null,windOn=(lsGet('rdr_wind')==='1'),WST6=6,WLA=[8,14,20,26,32,38,44,50,56],WLO=[-68,-62,-56,-50,-44,-38,-32,-26,-20,-14,-8,-2,4],WBAD=false;
 var WCOL=['rgba(255,255,255,.5)','rgba(225,248,255,.72)','rgba(255,236,150,.82)','rgba(255,170,80,.9)','rgba(255,90,70,.95)'];
 var WBUSY=false,WFAIL=0;
 var WERR='';/* paste your Cloudflare Worker wind URL between the quotes */var WPROXY='';
@@ -218,7 +223,7 @@ function loadWind(force){
 var DOCKH=0;function toolsFit(){updateRpBtn();var d=document.getElementById('dock'),t=document.querySelector('.tools'),a=document.getElementById('app');if(!d||!t||!a)return;a.classList.toggle('tlh',d.getBoundingClientRect().top<t.getBoundingClientRect().bottom+6);}
 function dockH(){return document.getElementById('dock').offsetHeight||DOCKH;}
 if(window.ResizeObserver)new ResizeObserver(function(){DOCKH=document.getElementById('dock').offsetHeight;toolsFit();setLeg();}).observe(document.getElementById('dock'));
-function setLeg(){var l=document.getElementById('wLeg'),m=document.getElementById('sLeg'),bt=(dockH()+8)+'px';l.hidden=!(windOn&&WIND);m.hidden=!((SEA||SWL)&&WAVE);l.style.bottom=bt;m.style.bottom=bt;}
+function setLeg(){var wc=document.getElementById('wLc'),sc=document.getElementById('sLc');if(wc)wc.textContent=L2('Wind','Vent')+' \u25b8';if(sc)sc.textContent=(SWL?L2('Swell','Houle'):L2('Sea state','\u00c9tat de la mer'))+' \u25b8';var l=document.getElementById('wLeg'),m=document.getElementById('sLeg'),bt=(dockH()+8)+'px';l.hidden=!(windOn&&WIND);m.hidden=!((SEA||SWL)&&WAVE);l.style.bottom=bt;m.style.bottom=bt;}
 function setWindBtn(){setLeg();var b=document.getElementById('bWind');b.setAttribute('aria-pressed',windOn||SEA||SWL);b.style.opacity=(WBAD&&!WIND)?.45:1;b.setAttribute('aria-label',(WBAD&&!WIND)?'Wind data unavailable':'Toggle wind');}
 function windAt(lat,lon,T){
   if(!WIND||WIND.n<3)return null;
@@ -282,7 +287,7 @@ function seaBuild(T,cs){var cw=Math.ceil(W/cs)+1,ch=Math.ceil(H/cs)+1,G=[],i,j,k
     for(x=0;x<tw;x++){var gx=x/up,i0=Math.min(cw-1,Math.floor(gx)),fx=gx-i0,a=G[j0][i0],b=G[j0][i0+1],c=G[j0+1][i0],d=G[j0+1][i0+1];if(isNaN(a+b+c+d))continue;
       var q=(a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+d*fx)*fy,l=seaLv(q);if(!l)continue;var cc=SBC[l],o=(y*tw+x)*4;dd[o]=cc[0];dd[o+1]=cc[1];dd[o+2]=cc[2];dd[o+3]=Math.round(255*(.13+.03*l));}}
   tx.putImageData(im,0,0);SEAC.segs=segs;SEAC.tint=tc;SEAC.ps=ps;
-  var stp=[1,2,4,8,16,32].filter(function(d){return d*v.k>=75;})[0]||32,lb=[],la0=Math.floor(myInv(v.my-H/2/v.k)/stp)*stp,lo0=Math.floor((v.lon-W/2/v.k)/stp)*stp,la1,lo1;
+  var stp=[1,2,4,8,16,32].filter(function(d){return d*v.k>=170;})[0]||32,lb=[],la0=Math.floor(myInv(v.my-H/2/v.k)/stp)*stp,lo0=Math.floor((v.lon-W/2/v.k)/stp)*stp,la1,lo1;
   for(la1=la0;la1<=myInv(v.my+H/2/v.k)+stp;la1+=stp)for(lo1=lo0;lo1<=v.lon+W/2/v.k+stp;lo1+=stp){var px=X(lo1),py=Y(la1);if(px<50||px>W-80||py<150||py>H-180)continue;var q=seaAt(la1,lo1,T);if(q&&q.lv)lb.push([px,py,q.lv]);}
   SEAC.labels=lb;}
 function drawSea(){if(!SEA||!WAVE)return;var T=Math.floor(wtime()/18e5)*18e5,cs=12,key=T+'|'+W+'|'+H+'|'+v.lon.toFixed(3)+'|'+v.my.toFixed(4)+'|'+v.k.toFixed(2)+'|'+WAVE.t0+'|'+WAVE.n;
@@ -365,7 +370,26 @@ function shareLink(){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){toast('Link copied');},function(){toast(u);});}else toast(u);
 }
 var mmEl=document.getElementById('mm');
-document.getElementById('bSearch').onclick=function(){if(sel)selCompact=true;cmpMode=false;listOpen=true;SQ='';renderDock();var q=document.getElementById('sq');if(q)q.focus();};
+/* install banner: from the second visit, once, on a phone that can add the page to its home screen */
+var INSTP=null,VIS=(+lsGet('rdr_visits')||0)+1;lsSet('rdr_visits',String(VIS));
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();INSTP=e;});
+function instHide(forever){document.getElementById('inst').hidden=true;if(forever)lsSet('rdr_inst','1');}
+function instShow(){if(lsGet('rdr_inst')==='1'||VIS<2)return;
+  var sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;if(sa)return;
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent),go=document.getElementById('instGo'),t=document.getElementById('instT');
+  if(INSTP){t.textContent=L2('Add the tracker to your home screen','Ajoutez le suivi \u00e0 votre \u00e9cran d\u2019accueil');go.textContent=L2('Add','Ajouter');go.hidden=false;}
+  else if(ios){t.textContent=L2('Add to your home screen: tap Share, then \u201cAdd to Home Screen\u201d','Ajoutez \u00e0 l\u2019\u00e9cran d\u2019accueil : touchez Partager, puis \u00ab Sur l\u2019\u00e9cran d\u2019accueil \u00bb');go.hidden=true;}
+  else return;
+  var ib=document.getElementById('inst');ib.style.bottom=(dockH()+72)+'px';ib.hidden=false;}
+document.getElementById('instX').onclick=function(){instHide(true);};
+document.getElementById('instGo').onclick=function(){if(INSTP){INSTP.prompt();INSTP.userChoice.then(function(){INSTP=null;instHide(true);});}else instHide(true);};
+window.addEventListener('appinstalled',function(){instHide(true);});
+function instLater(){setTimeout(function(){if(!PC&&!sel&&!listOpen)instShow();},6000);}
+function wxHintHide(){var e=document.getElementById('wxHint');if(e&&!e.hidden){e.hidden=true;}lsSet('rdr_wxh','1');}
+function wxHintShow(){if(lsGet('rdr_wxh')==='1')return;setTimeout(function(){if(lsGet('rdr_wxh')==='1'||PC||sel||listOpen)return;var e=document.getElementById('wxHint');e.querySelector('span').textContent=L2('Tap anywhere on the sea to see the weather there','Touchez la mer pour voir la m\u00e9t\u00e9o \u00e0 cet endroit');e.style.top=Math.round((170+Math.max(240,H-dockH()-60))/2)+'px';e.hidden=false;setTimeout(wxHintHide,9000);},2500);}
+document.getElementById('bWx').onclick=function(){wxHintHide();var top=120,bot=dockH()+12,py=top+Math.max(80,H-top-bot)/2,px=W/2;openPC(myInv(v.my-(py-H/2)/v.k),v.lon+(px-W/2)/v.k);draw();};
+function openSearch(){FC='';RETV=false;if(sel)selCompact=true;cmpMode=false;listOpen=true;SQ='';renderDock();var q=document.getElementById('sq');if(q)q.focus();}
+document.getElementById('bSearch').onclick=openSearch;
 document.getElementById('bShare').onclick=function(){mmEl.hidden=false;};
 document.getElementById('mmClose').onclick=function(){mmEl.hidden=true;};
 mmEl.addEventListener('click',function(e){if(e.target===mmEl)mmEl.hidden=true;});
@@ -393,13 +417,11 @@ function recapCard(){
   g.fillStyle='rgba(255,255,255,.9)';g.font='600 30px '+B;g.fillText('raphaelribard.github.io/rhum',70,H2-80);g.font='400 22px '+B;g.fillStyle='rgba(255,255,255,.7)';g.fillText('Unofficial fan tracker \u2013 not affiliated with the Route du Rhum',70,H2-44);
   c.toBlob(function(b){if(b)shareFile(b,'rhum-recap.png','Route du Rhum 2026 \u2013 race recap');},'image/png');
 }
-var TIPS={bTrail:['Trails','Traces'],bWind:['Wind, sea state, swell','Vent, \u00e9tat de la mer, houle'],bHl:['Ranking & highlights','Classement et faits marquants'],bFit:['Fit all','Tout voir'],bSearch:['Search a sailor','Chercher un skipper'],bShare:['Share & more','Partager'],bData:['Import data','Importer']};
+var TIPS={bWind:['Wind, sea state, swell','Vent, \u00e9tat de la mer, houle'],bSearch:['Search a sailor','Chercher un skipper'],bWx:['Weather','M\u00e9t\u00e9o'],bShare:['More','Plus'],bData:['Import data','Importer']};
 function setTips(){Object.keys(TIPS).forEach(function(id){var e=document.getElementById(id);if(e)e.setAttribute('data-tip',TIPS[id][LANG==='fr'?1:0]);});}
-function updateRpBtn(){var b=document.getElementById('rpBtn');if(!b)return;var on=!rp&&TL.t1>TL.t0&&!listOpen&&!cmpMode;b.classList.toggle('on',on);b.style.bottom=(dockH()+12)+'px';}
-document.getElementById('rpBtn').onclick=function(){hintHide();document.getElementById('tPlay').click();};
-function hintShow(){var seen='1';try{seen=lsGet('rdr_seen');}catch(e){}if(seen==='1')return;document.getElementById('hint').hidden=false;document.getElementById('app').classList.add('tips');}
-function hintHide(){document.getElementById('hint').hidden=true;document.getElementById('app').classList.remove('tips');lsSet('rdr_seen','1');}
-document.getElementById('hintOk').onclick=hintHide;
+function updateRpBtn(){var b=document.getElementById('rpBtn');if(!b)return;var back=!!(rp&&!rp.playing&&!REC),on=(!rp||back)&&TL.t1>TL.t0&&!listOpen&&!cmpMode;b.classList.toggle('on',on);b.classList.toggle('bk',back);
+  if(b.dataset.m!==(back?'b':'r')+LANG){b.dataset.m=(back?'b':'r')+LANG;b.innerHTML=back?'\u23f4 <span>'+L2('Back to live','Retour au direct')+'</span>':'\u25b6 <span>'+L2('Replay the race','Rejouer la course')+'</span>';b.setAttribute('aria-label',back?'Back to live':'Replay the race');}b.style.bottom=(dockH()+12)+'px';}
+document.getElementById('rpBtn').onclick=function(){if(rp)goLive();else document.getElementById('tPlay').click();};
 document.getElementById('mHow').onclick=function(){var a=document.getElementById('howBox');a.hidden=!a.hidden;};
 document.getElementById('mAbout').onclick=function(){var a=document.getElementById('aboutBox');a.hidden=!a.hidden;};
 document.getElementById('mRec').onclick=function(){startRec();};
@@ -605,6 +627,28 @@ function hlData(){
 }
 var hlTab='rank',hlCls='all';
 function hlOpen(){hlRender();document.getElementById('hl').hidden=false;if(window.T)T(document.getElementById('hl'));}
+/* Last 24 hours: who gained or lost places, who is next to arrive */
+function dtfAt(b,T){var H=imp[b.id]&&imp[b.id].hist;if(!H||!H.length)return null;var i=H.length-1;while(i>=0&&H[i].t>T)i--;return i<0?null:hav(H[i].lat,H[i].lon,FIN.lat,FIN.lon);}
+function rankAt(T){var L=[];boats.forEach(function(b){if(b.sim||b.ret||b.out)return;var key;if(b.fin&&b.fin<=T)key=b.fin-1e13;else{var d=dtfAt(b,T);if(d==null)return;key=d;}L.push({b:b,k:key});});
+  L.sort(function(p,q){return p.k-q.k;});var m={};L.forEach(function(e,i){m[e.b.id]=i+1;});return m;}
+var TDT='';
+function dayData(){var T=rp?rp.t:TL.t1,a=rankAt(T-864e5),z=rankAt(T),mv=[];
+  Object.keys(z).forEach(function(id){if(a[id]!=null)mv.push({b:boats.filter(function(x){return x.id===id;})[0],d:a[id]-z[id]});});
+  var up=mv.filter(function(e){return e.d>=2;}).sort(function(p,q){return q.d-p.d;}).slice(0,3),dn=mv.filter(function(e){return e.d<=-2;}).sort(function(p,q){return p.d-q.d;}).slice(0,3),
+    nx=boats.filter(function(b){return !b.sim&&!b.fin&&!b.out&&b.dtf>0;}).sort(function(p,q){return p.dtf-q.dtf;}).slice(0,3),
+    fast=boats.filter(function(b){return !b.sim&&!b.out&&!b.ret&&!b.fin&&b.d24>0;}).sort(function(p,q){return q.d24-p.d24;}).slice(0,3);
+  return {T:T,up:up,dn:dn,nx:nx,fast:fast};}
+function dayRender(){var d=dayData(),h='',txt=[L2('Route du Rhum · last 24 hours','Route du Rhum · dernières 24 h')];
+  function sec(t,rows){if(!rows.length)return;h+='<h3 class="tdh">'+t+'</h3>';txt.push('',t);rows.forEach(function(r){h+='<button class="row td" data-id="'+esc(r.id)+'"><span class="n">'+esc(r.n)+'<small>'+esc(r.s)+'</small></span><span class="s">'+r.v+'</span><span class="ch">›</span></button>';txt.push('• '+r.n+' '+r.v);});}
+  sec(L2('Climbing','En progression'),d.up.map(function(e){return {id:e.b.id,n:e.b.name,s:clsName(e.b.cls),v:'+'+e.d+' '+L2('places','places')};}));
+  sec(L2('Losing places','En recul'),d.dn.map(function(e){return {id:e.b.id,n:e.b.name,s:clsName(e.b.cls),v:e.d+' '+L2('places','places')};}));
+  sec(L2('Next to arrive','Prochains arrivés'),d.nx.map(function(b){return {id:b.id,n:b.name,s:clsName(b.cls),v:togoTxt(b)||f0(b.dtf)+' nm'};}));
+  sec(L2('Fastest in 24 h','Plus rapides en 24 h'),d.fast.map(function(b){return {id:b.id,n:b.name,s:clsName(b.cls),v:f0(b.d24)+' nm'};}));
+  document.getElementById('tdS').textContent=dayLabel(d.T);document.getElementById('tdB').innerHTML=h||'<div class="nd">'+L2('Not enough data yet.','Pas encore assez de données.')+'</div>';TDT=txt.join('\n');}
+document.getElementById('tdClose').onclick=function(){document.getElementById('td').hidden=true;};
+document.getElementById('td').addEventListener('click',function(e){var t=e.target;if(t.id==='td'){t.hidden=true;return;}var r=t.closest&&t.closest('.row.td');if(r){var b=boats.filter(function(x){return x.id===r.dataset.id;})[0];document.getElementById('td').hidden=true;if(b){select(b,true);}}});
+document.getElementById('tdShare').onclick=function(){try{if(navigator.share){navigator.share({text:TDT,url:location.href}).catch(function(){});return;}navigator.clipboard.writeText(TDT).then(function(){toast(L2('Copied','Copié'));},function(){toast(L2('Copy not available','Copie indisponible'));});}catch(e){toast(L2('Copy not available','Copie indisponible'));}};
+function dayOpen(){dayRender();document.getElementById('td').hidden=false;if(window.T)T(document.getElementById('td'));}
 function hlRender(){
   var el=document.getElementById('hlB'),ch=document.getElementById('hlCh');
   document.getElementById('hlS').textContent=TL.t1>0?dayLabel(rp?rp.t:TL.t1):'';
@@ -642,7 +686,7 @@ function hlCard(){
   g.fillStyle='rgba(255,255,255,.9)';g.font='600 30px '+B;g.fillText('raphaelribard.github.io/rhum',70,H2-80);g.font='400 22px '+B;g.fillStyle='rgba(255,255,255,.7)';g.fillText('Unofficial fan tracker \u2013 not affiliated with the Route du Rhum',70,H2-44);
   c.toBlob(function(b){if(b)shareFile(b,'rhum-highlights.png','Route du Rhum 2026 \u2013 highlights');},'image/png');
 }
-document.getElementById('bHl').onclick=hlOpen;
+document.getElementById('mHl').onclick=function(){mmEl.hidden=true;hlOpen();};
 document.getElementById('hlClose').onclick=function(){document.getElementById('hl').hidden=true;};
 document.getElementById('hl').addEventListener('click',function(e){if(e.target===this){this.hidden=true;return;}var t=e.target.closest('.hi');if(t){var b=boats.filter(function(x){return x.id===t.dataset.id;})[0];this.hidden=true;if(t.dataset.t&&TL.t1>TL.t0){scrubTo(Math.round((+t.dataset.t-TL.t0)/(TL.t1-TL.t0)*2000));}if(b)select(b,true);}});
 document.getElementById('hlShare').onclick=hlCard;
@@ -705,7 +749,7 @@ document.getElementById('hlCopy').onclick=function(){var d=hlData().slice(0,6),d
   if(navigator.share){navigator.share({text:tx}).catch(function(){});return;}
   try{navigator.clipboard.writeText(tx).then(function(){toast('Recap copied');},function(){toast('Copy not available');});}catch(e){toast('Copy not available');}};
 /* ---------- English / French ---------- */
-var FRX={'Gitana 18 without breakdown: off':'Gitana 18 sans casse : non','Gitana 18 without breakdown: on':'Gitana 18 sans casse : oui','Simulated best route through the real wind':'Meilleure route simul\u00e9e dans le vent r\u00e9el','Share race recap card':'Partager le bilan de course','Winners, class leaders and race status':'Vainqueurs, leaders par classe et état de la course','Sea state: off':'État de la mer : désactivé','Sea state: on':'État de la mer : activé','Wave height ring around each boat, and wave shading on the map':'Anneau de hauteur des vagues autour de chaque bateau et ombrage des vagues sur la carte','Ranking':'Classement','Live feed':'Flux en direct','Imported data':'Données importées','Simulation · feed unavailable':'Simulation · flux indisponible','Feed error · showing last data':'Erreur de flux · dernières données','Last position':'Dernier point','Race time':'Temps de course','Race order':'Classement','View all':'Tout voir','Close':'Fermer','Following':'Suivi','Unfollow':'Ne plus suivre','Course':'Cap','To finish':"Vers l'arrivée",'LIVE':'DIRECT','Highlights':'Temps forts','Share stats card':'Partager la carte','No data yet.':'Pas encore de données.','Share & more':'Partager & plus','Share this view':'Partager cette vue','Link to the current boat and moment':'Lien vers le bateau et le moment affichés','Record the replay as a video':'Enregistrer le replay en vidéo','Plays the whole race and saves a video to share':'Rejoue toute la course et crée une vidéo à partager','Share highlights card':'Partager la carte des temps forts','An image with the key stats':'Une image avec les stats clés','About & data sources':'À propos & sources','Link copied':'Lien copié','Saved':'Enregistré','Favourite removed':'Favori retiré','Favourite saved – it opens first next time':"Favori enregistré – il s'ouvrira en premier",'Recording… tap the map to stop':"Enregistrement… touchez la carte pour arrêter",'Recording failed':"L'enregistrement a échoué",'Video recording is not supported on this browser':"L'enregistrement vidéo n'est pas pris en charge par ce navigateur",'No race history to record yet':"Pas encore d'historique à enregistrer",'Updated just now':"Mis à jour à l'instant",'Fastest now':'Le plus rapide','finished':'arrivé','Day & night: on':'Jour et nuit : oui','Day & night: off':'Jour et nuit : non','Shades the night side of the map':'Assombrit la nuit sur la carte','Retired':'Abandon','retired':'abandon','Winner':'Vainqueur','Race chart':'Évolution du classement','Share this boat\u2019s card':'Partager la carte du bateau','Select a boat first':'Choisissez d\u2019abord un bateau','Tap the chart to jump to that moment':'Touchez le graphique pour aller à ce moment','Close':'Fermer','Replay the race':'Rejouer la course','Got it':'Compris','How it works':'Comment ça marche','Tap a boat to follow it.':'Touchez un bateau pour le suivre.','Press ▶ to replay the race, then drag the slider to go back in time.':'Appuyez sur ▶ pour rejouer la course, puis faites glisser le curseur pour remonter le temps.','Use the round buttons for wind, highlights and more.':'Les boutons ronds : vent, faits marquants et plus.','Tap a boat, on the map or in the strip, to follow it.':'Touchez un bateau, sur la carte ou dans la bande, pour le suivre.','Press ▶ to replay the race from the start. Drag the slider to go back in time, and use the speed button to go faster.':'Appuyez sur ▶ pour rejouer la course depuis le départ. Le curseur remonte le temps, le bouton de vitesse accélère.','The round buttons: trails, wind, highlights, fit all, share and import.':'Les boutons ronds : traces, vent, faits marquants, tout voir, partager, importer.','With a boat selected, ⇄ compares it with another boat.':'Avec un bateau sélectionné, ⇄ le compare à un autre bateau.','Compare with…':'Comparer avec…','Lite mode: on':'Mode éco : oui','Lite mode: off':'Mode éco : non','Lighter wind animation for older phones':'Vent allégé pour les anciens téléphones','Copy recap text':'Copier le récap','Offline · last saved data':'Hors ligne · dernières données','Recap copied':'Récap copié','Stopped':'Arrêté','stopped':'arrêté','Decisive moment':'Moment décisif','Biggest climber (24 h)':'Plus belle remontée (24 h)','Closest duel':'Duel le plus serré','Import positions':'Importer des positions','Apply':'Appliquer','Choose file':'Choisir un fichier','Back to simulation':'Retour à la simulation','Use this feed':'Utiliser ce flux','Reset to default':'Réinitialiser','KN':'NDS','Favourite':'Favori','★ Favourite':'★ Favori','☆ Favourite':'☆ Favori','Unofficial fan tracker made by Raphael Ribard, built with AI assistance. Not affiliated with the Route du Rhum organisers, the teams or the skippers.':"Tracker de fan non officiel créé par Raphael Ribard, conçu avec l'aide de l'IA. Sans lien avec les organisateurs de la Route du Rhum, les équipes ou les skippers.",'Positions come from an unofficial relay of the public tracking feed plus community history, and may be late or wrong. Wind is model data from Open-Meteo.com (CC BY 4.0) on a coarse grid. Coastlines are simplified drawings.':"Les positions viennent d'un relais non officiel du flux de suivi public et d'un historique communautaire ; elles peuvent être en retard ou fausses. Le vent provient de modèles météo Open-Meteo.com (CC BY 4.0) sur une grille grossière. Les côtes sont des dessins simplifiés."};
+var FRX={'More':'Plus','Ranking & highlights':'Classement et faits marquants','Who is ahead, class leaders, best days':'Qui est devant, leaders par classe, meilleurs jours','Show the whole fleet':'Voir toute la flotte','Trails: on':'Traces : oui','Trails: off':'Traces : non','The path each boat has sailed':'Le chemin parcouru par chaque bateau','Import positions':'Importer des positions','Paste positions to view them on the map':'Coller des positions pour les voir sur la carte','Gitana 18 without breakdown: off':'Gitana 18 sans casse : non','Gitana 18 without breakdown: on':'Gitana 18 sans casse : oui','Simulated best route through the real wind':'Meilleure route simul\u00e9e dans le vent r\u00e9el','Share race recap card':'Partager le bilan de course','Winners, class leaders and race status':'Vainqueurs, leaders par classe et état de la course','Sea state: off':'État de la mer : désactivé','Sea state: on':'État de la mer : activé','Wave height ring around each boat, and wave shading on the map':'Anneau de hauteur des vagues autour de chaque bateau et ombrage des vagues sur la carte','Ranking':'Classement','Live feed':'Flux en direct','Imported data':'Données importées','Simulation · feed unavailable':'Simulation · flux indisponible','Feed error · showing last data':'Erreur de flux · dernières données','Last position':'Dernier point','Race time':'Temps de course','Race order':'Classement','View all':'Tout voir','Close':'Fermer','Following':'Suivi','Unfollow':'Ne plus suivre','Course':'Cap','To finish':"Vers l'arrivée",'LIVE':'DIRECT','Highlights':'Temps forts','Share stats card':'Partager la carte','No data yet.':'Pas encore de données.','Share & more':'Partager & plus','Share this view':'Partager cette vue','Link to the current boat and moment':'Lien vers le bateau et le moment affichés','Record the replay as a video':'Enregistrer le replay en vidéo','Plays the whole race and saves a video to share':'Rejoue toute la course et crée une vidéo à partager','Share highlights card':'Partager la carte des temps forts','An image with the key stats':'Une image avec les stats clés','About & data sources':'À propos & sources','Link copied':'Lien copié','Saved':'Enregistré','Favourite removed':'Favori retiré','Favourite saved – it opens first next time':"Favori enregistré – il s'ouvrira en premier",'Recording… tap the map to stop':"Enregistrement… touchez la carte pour arrêter",'Recording failed':"L'enregistrement a échoué",'Video recording is not supported on this browser':"L'enregistrement vidéo n'est pas pris en charge par ce navigateur",'No race history to record yet':"Pas encore d'historique à enregistrer",'Updated just now':"Mis à jour à l'instant",'Fastest now':'Le plus rapide','finished':'arrivé','Day & night: on':'Jour et nuit : oui','Day & night: off':'Jour et nuit : non','Shades the night side of the map':'Assombrit la nuit sur la carte','Retired':'Abandon','retired':'abandon','Winner':'Vainqueur','Race chart':'Évolution du classement','Share this boat\u2019s card':'Partager la carte du bateau','Select a boat first':'Choisissez d\u2019abord un bateau','Tap the chart to jump to that moment':'Touchez le graphique pour aller à ce moment','Close':'Fermer','Replay the race':'Rejouer la course','Got it':'Compris','How it works':'Comment ça marche','Tap a boat to follow it.':'Touchez un bateau pour le suivre.','Press ▶ to replay the race, then drag the slider to go back in time.':'Appuyez sur ▶ pour rejouer la course, puis faites glisser le curseur pour remonter le temps.','Use the round buttons for wind, highlights and more.':'Les boutons ronds : vent, faits marquants et plus.','Tap a boat, on the map or in the strip, to follow it.':'Touchez un bateau, sur la carte ou dans la bande, pour le suivre.','Press ▶ to replay the race from the start. Drag the slider to go back in time, and use the speed button to go faster.':'Appuyez sur ▶ pour rejouer la course depuis le départ. Le curseur remonte le temps, le bouton de vitesse accélère.','The round buttons: search a sailor, wind and sea layers, and more (ranking, trails, sharing, import).':'Les boutons ronds : chercher un skipper, calques vent et mer, et plus (classement, traces, partage, import).','With a boat selected, ⇄ compares it with another boat.':'Avec un bateau sélectionné, ⇄ le compare à un autre bateau.','Compare with…':'Comparer avec…','Lite mode: on':'Mode éco : oui','Lite mode: off':'Mode éco : non','Lighter wind animation for older phones':'Vent allégé pour les anciens téléphones','Copy recap text':'Copier le récap','Offline · last saved data':'Hors ligne · dernières données','Recap copied':'Récap copié','Stopped':'Arrêté','stopped':'arrêté','Decisive moment':'Moment décisif','Biggest climber (24 h)':'Plus belle remontée (24 h)','Closest duel':'Duel le plus serré','Import positions':'Importer des positions','Apply':'Appliquer','Choose file':'Choisir un fichier','Back to simulation':'Retour à la simulation','Use this feed':'Utiliser ce flux','Reset to default':'Réinitialiser','KN':'NDS','Favourite':'Favori','★ Favourite':'★ Favori','☆ Favourite':'☆ Favori','Unofficial fan tracker made by Raphael Ribard, built with AI assistance. Not affiliated with the Route du Rhum organisers, the teams or the skippers.':"Tracker de fan non officiel créé par Raphael Ribard, conçu avec l'aide de l'IA. Sans lien avec les organisateurs de la Route du Rhum, les équipes ou les skippers.",'Positions come from an unofficial relay of the public tracking feed plus community history, and may be late or wrong. Wind is model data from Open-Meteo.com (CC BY 4.0) on a coarse grid. Coastlines are simplified drawings.':"Les positions viennent d'un relais non officiel du flux de suivi public et d'un historique communautaire ; elles peuvent être en retard ou fausses. Le vent provient de modèles météo Open-Meteo.com (CC BY 4.0) sur une grille grossière. Les côtes sont des dessins simplifiés."};
 var FRR=[[/^(\d+)% done$/,'$1% parcouru'],[/^All (\d+)$/,'Tous $1'],[/^All$/,'Tous'],[/^All racers · (\d+)$/,'Tous les bateaux · $1'],[/^Day (\d+)/,'Jour $1'],[/\bDay (\d+)/g,'Jour $1'],[/ overall\b/g,' au général'],[/ in 24 h\b/g,' en 24 h'],[/^Updated (\d+) (min|h) ago$/,'Mis à jour il y a $1 $2'],[/^ETA (.+)$/,'Arrivée $1'],[/^Finished in (.+)$/,'Arrivé en $1'],[/^Finished (.+)$/,'Arrivé $1'],[/^Arrival #(\d+)$/,'Arrivée n°$1'],[/^(.+) winner$/,'Vainqueur $1'],[/^Live · (\d+) min ago$/,'En direct · il y a $1 min'],[/^Feed unreachable · last data (\d+) (min|h) ago$/,'Flux injoignable · dernières données il y a $1 $2'],[/^Feed unreachable · last data just now$/,"Flux injoignable · dernières données à l'instant"],
  [/\bBest 24 h( #\d)?$/,'Meilleur 24 h$1'],[/^(.+) leader$/,'Leader $1'],[/ to go$/,' restants'],[/ apart$/,' d’écart'],[/ vs overall leader$/,' du leader'],[/^Wind (\d+) kn/,'Vent $1 nds'],[/ from ([NSEW]{1,3})\b/,function(m,c){return ' de '+c.replace(/W/g,'O');}],[/\bkn\b/g,'nds'],[/^Following (.+) on the Route du Rhum$/,'Je suis $1 sur la Route du Rhum'],[/(\d)\.(\d)/g,'$1,$2']];
 function trs(str){var t=str.trim();if(!t)return str;var r=FRX[t];if(r!=null)return str.replace(t,r);var o=str;FRR.forEach(function(x){o=o.replace(x[0],x[1]);});return o;}
@@ -714,7 +758,7 @@ function T(el){if(!el)return;var w=document.createTreeWalker(el,NodeFilter.SHOW_
 var TRO=['body','clkL','mode','tD','toast','fresh','tSpd','msg','hlB','hlS','filters','mm','tl'];
 function trWatch(){var mo=new MutationObserver(function(recs){if(LANG!=='fr'&&!trWatch.on)return;var seen=[];recs.forEach(function(r){var t=r.target.nodeType===3?r.target.parentNode:r.target;if(t&&seen.indexOf(t)<0){seen.push(t);}});seen.forEach(T);});
   TRO.forEach(function(id){var e=document.getElementById(id);if(e)mo.observe(e,{childList:true,subtree:true,characterData:true});});}
-function setLang(l){LANG=l;setTips();lsSet('rdr_lang',l);document.documentElement.lang=l;trWatch.on=true;
+function setLang(l){LANG=l;setTips();setLeg();lsSet('rdr_lang',l);document.documentElement.lang=l;trWatch.on=true;
   document.getElementById('mLangT').textContent=l==='fr'?'Langue : Français':'Language: English';
   T(document.getElementById('app'));renderDock();updateTL();updateFresh();if(!document.getElementById('hl').hidden)hlOpen();}
 function setLite(on){LITE=on;lsSet('rdr_lite',on?'1':'0');var e=document.getElementById('mLiteT');e.firstChild.textContent=on?'Lite mode: on':'Lite mode: off';if(window.T)T(e);PT.length=0;draw();}
@@ -762,21 +806,22 @@ function draw00(){if((WIND&&windOn)||SEA||SWL)setLeg();
   ctx.beginPath();ctx.arc(sx,sy,4,0,6.3);ctx.lineWidth=1.5;ctx.stroke();
   label('FINISH',fx+13,fy+4,13,css['--hot']);label('START',sx+10,sy+4,12,css['--lab']);
   /* arrivals board: finished boats pile up on the line, so list them in order next to it (tap a row to select) */
-  PODS=[];
+  PODS=[];LBLS=[];
   if(v.k>=7){var fb=boats.filter(function(q){return q.fin&&vis(q);}).sort(cmpB);
     if(fb.length){ctx.font='700 12px "Barlow Condensed","Arial Narrow",sans-serif';ctx.textAlign='left';
       fb.slice(0,6).forEach(function(q,i){var txt=(i+1)+'  '+q.name+'  '+durStr(durOf(q)),w=ctx.measureText(txt).width+14,x0=fx+14,y0=fy+16+i*21;
         ctx.fillStyle=css['--labline'];ctx.fillRect(x0,y0,w,18);ctx.fillStyle=i===0?'#3ddc84':css['--lab'];ctx.fillRect(x0,y0,3,18);
         ctx.fillStyle=css['--lab'];ctx.fillText(txt,x0+8,y0+13);PODS.push({id:q.id,x:x0,y:y0,w:w,h:18});});
-      if(fb.length>6){ctx.fillStyle=css['--lab'];ctx.fillText('+'+(fb.length-6)+L2(' more \u2192 use the list',' autres \u2192 voir la liste'),fx+22,fy+16+6*21+12);}}}
+      if(fb.length>6){var mt='+'+(fb.length-6)+L2(' more \u00b7 open the ranking \u25b8',' autres \u00b7 voir le classement \u25b8'),mw=ctx.measureText(mt).width+16,mx=fx+14,my0=fy+16+6*21;
+        ctx.fillStyle=css['--hot'];ctx.fillRect(mx,my0,mw,20);ctx.fillStyle='#fff';ctx.fillText(mt,mx+8,my0+14);PODS.push({id:'__more',x:mx,y:my0,w:mw,h:20});}}}
   /* trails */
   var hasSel=!!sel;
   if(trails){boats.forEach(function(b){
-    if(!vis(b)||b.trail.length<2)return;var on=hasSel&&sel.id===b.id,c=colB(b),n=b.trail.length,ch=Math.max(2,Math.ceil(n/10)),base=hasSel&&!on?.3:1;
+    if(!vis(b)||b.trail.length<2)return;var on=hasSel&&sel.id===b.id,c=colB(b),n=b.trail.length,ch=Math.max(2,Math.ceil(n/10)),base=on?1:(hasSel?.15:(b.ret&&!RETV?.1:farB(b)?.1:(b.crank===1?1:.3)));
     ctx.lineCap='round';
     for(var s=0;s<n-1;s+=ch){
       var e=Math.min(n-1,s+ch),f=e/(n-1);
-      ctx.strokeStyle=hexA(c,Math.pow(f,1.6)*(on?.95:.7)*base);ctx.lineWidth=(on?1.6:1)+f*(on?2:1.2);
+      ctx.strokeStyle=hexA(c,Math.pow(f,1.6)*(on?.95:.7)*base);ctx.lineWidth=on||(!hasSel&&b.crank===1&&!farB(b))?(on?1.6:1)+f*(on?2:1.2):.8+f*.6;
       ctx.beginPath();for(var j=s;j<=e;j++){var p=b.trail[j],px=X(p.lon),py=Y(p.lat);j===s?ctx.moveTo(px,py):ctx.lineTo(px,py);}ctx.stroke();
     }
   });}
@@ -787,20 +832,21 @@ function draw00(){if((WIND&&windOn)||SEA||SWL)setLeg();
   var sb0=hasSel?boats.filter(function(q){return q.id===sel.id;})[0]:null,sbx=sb0?X(sb0.lon):-999,sby=sb0?Y(sb0.lat):-999,LB=[];
   vl.forEach(function(b,i){
     var x=X(b.lon),y=Y(b.lat);if(x<-60||y<-60||x>W+60||y>H+60)return;
-    var on=hasSel&&sel.id===b.id,c=colB(b),a=(b.cog==null?0:b.cog)*D2R,dx=Math.sin(a),dy=-Math.cos(a),dim=!on&&b.id!==CMP&&(hasSel||b.out);
-    if(b.ret){/* retired / stopped: dark marker with a cross at the last known position */
+    var on=hasSel&&sel.id===b.id,c=colB(b),a=(b.cog==null?0:b.cog)*D2R,dx=Math.sin(a),dy=-Math.cos(a),dim=!on&&b.id!==CMP&&(hasSel||b.out||farB(b));
+    if(b.ret){if(!on&&!RETV)return;/* retired / stopped: dark marker with a cross at the last known position */
       var rr=on?8:6;ctx.globalAlpha=dim&&!on?.75:1;ctx.fillStyle='#161d2b';ctx.strokeStyle=on?css['--sel']:'#8d99ad';ctx.lineWidth=on?2:1.5;
       ctx.beginPath();ctx.arc(x,y,rr,0,6.3);ctx.fill();ctx.stroke();
       ctx.strokeStyle='#c9d2e0';ctx.lineWidth=1.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x-rr*.45,y-rr*.45);ctx.lineTo(x+rr*.45,y+rr*.45);ctx.moveTo(x+rr*.45,y-rr*.45);ctx.lineTo(x-rr*.45,y+rr*.45);ctx.stroke();
-      if(on||v.k>=9){ctx.globalAlpha=on?1:.8;label(b.name,x+rr+4,y+4,on?13:11,'#c9d2e0');}
+      if(on||v.k>=9){ctx.globalAlpha=on?1:.8;blabel(b,b.name,x+rr+4,y+4,on?13:11,'#c9d2e0');}
       ctx.globalAlpha=1;return;}
+    if(!on&&v.k<10&&b.crank!==1&&b.id!==CMP){var dc=colB(b);ctx.globalAlpha=(hasSel||farB(b))?.3:.9;ctx.fillStyle=dc;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,3.2,0,6.3);ctx.fill();ctx.stroke();ctx.globalAlpha=1;return;}
     if(!on&&v.k<10){
       var bw0=hasSel?9:11,wl0=8+Math.min(1,(b.sog||0)/30)*14,cc=colB(b);ctx.globalAlpha=dim?.45:1;
       var g0=ctx.createLinearGradient(x,y,x-dx*wl0,y-dy*wl0);g0.addColorStop(0,hexA(cc,.9));g0.addColorStop(1,hexA(cc,0));
       ctx.strokeStyle=g0;ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-dx*wl0,y-dy*wl0);ctx.stroke();
       drawBl(b,x-bw0/2,y-bw0*28/48,bw0);
       var tx=x+dx*(bw0*.75+3),ty=y+dy*(bw0*.75+3);ctx.fillStyle=css['--lab'];ctx.beginPath();ctx.moveTo(tx+dx*4,ty+dy*4);ctx.lineTo(tx-dx*2+dy*3.2,ty-dy*2-dx*3.2);ctx.lineTo(tx-dx*2-dy*3.2,ty-dy*2+dx*3.2);ctx.closePath();ctx.fill();
-      ctx.globalAlpha=1;if(!hasSel&&i<3)label(b.name,x+bw0*.7+4,y-bw0*.5,12,css['--lab']);return;
+      ctx.globalAlpha=1;if(!hasSel&&!farB(b))blabel(b,b.name,x+bw0*.7+4,y-bw0*.5,12,css['--lab']);return;
     }
     var bt=BOATP[b.cls]||BOATP.IMO,len=bt.len*zf*.46*(on?1.25:1),sc=len/100,sp=Math.min(1,(b.sog||0)/30);
     ctx.globalAlpha=dim?.4:1;
@@ -822,7 +868,7 @@ function draw00(){if((WIND&&windOn)||SEA||SWL)setLeg();
     if(!lab&&hasSel&&v.k>=10&&Math.hypot(x-sbx,y-sby)>70){var lx=bx+bw+4,lw=b.name.length*6.8,ok=true;
       for(var q=0;q<LB.length;q++){var o=LB[q];if(lx<o[0]+o[2]&&lx+lw>o[0]&&by<o[1]+14&&by+14>o[1]){ok=false;break;}}
       if(ok){LB.push([lx,by,lw]);lab=true;}}
-    if(lab)label(b.name,bx+bw+4,by+bw*.85,on?15:12,css['--lab']);
+    if(lab)blabel(b,b.name,bx+bw+4,by+bw*.85,on?15:12,css['--lab']);
   });
   ctx.textAlign='left';
 }
@@ -830,7 +876,7 @@ function draw00(){if((WIND&&windOn)||SEA||SWL)setLeg();
 /* gestures */
 var ptrs={},moved=0,t0=0;
 function zoomAt(px,py,f){var lon=v.lon+(px-W/2)/v.k,m=v.my-(py-H/2)/v.k;v.k=Math.max(3,Math.min(600,v.k*f));v.lon=lon-(px-W/2)/v.k;v.my=m+(py-H/2)/v.k;if(rp&&rp.selMode){rp.kSel=v.k;if(rp.cam)rp.cam.k=v.k;}}
-cv.addEventListener('pointerdown',function(e){cancelAnimationFrame(camAnim);if(rp&&rp.playing&&(!rp.selMode||REC))goLive();cv.setPointerCapture(e.pointerId);ptrs[e.pointerId]={x:e.clientX,y:e.clientY};moved=0;t0=Date.now();});
+cv.addEventListener('pointerdown',function(e){wxHintHide();cancelAnimationFrame(camAnim);if(rp&&rp.playing&&(!rp.selMode||REC))goLive();cv.setPointerCapture(e.pointerId);ptrs[e.pointerId]={x:e.clientX,y:e.clientY};moved=0;t0=Date.now();});
 cv.addEventListener('pointermove',function(e){
   var p=ptrs[e.pointerId];if(!p)return;var ids=Object.keys(ptrs);
   if(ids.length===1){var dx=e.clientX-p.x,dy=e.clientY-p.y;moved+=Math.abs(dx)+Math.abs(dy);v.lon-=dx/v.k;v.my+=dy/v.k;}
@@ -846,7 +892,8 @@ cv.addEventListener('wheel',function(e){e.preventDefault();var r=cv.getBoundingC
 var PODS=[],LT={t:0,x:0,y:0,h:0};
 /* double tap = zoom in on that spot; a single tap on empty sea waits a moment before it deselects the boat */
 function hitAt(px,py){var i;for(i=0;i<PODS.length;i++){var P=PODS[i];if(px>=P.x&&px<=P.x+P.w&&py>=P.y&&py<=P.y+P.h)return true;}
-  for(i=0;i<boats.length;i++){var b=boats[i];if(vis(b)&&Math.hypot(X(b.lon)-px,Y(b.lat)-py)<30)return true;}return false;}
+  for(i=0;i<LBLS.length;i++){var Lb=LBLS[i];if(px>=Lb.x&&px<=Lb.x+Lb.w&&py>=Lb.y&&py<=Lb.y+Lb.h)return true;}
+  for(i=0;i<boats.length;i++){var b=boats[i];if(shown(b)&&Math.hypot(X(b.lon)-px,Y(b.lat)-py)<30)return true;}return false;}
 function dblZoom(px,py){var n=9,f=Math.pow(2.2,1/n),i=0;cancelAnimationFrame(camAnim);
   (function step(){zoomAt(px,py,f);draw();if(++i<n)camAnim=requestAnimationFrame(step);})();}
 function tapAt(px,py){var now=Date.now();
@@ -864,10 +911,10 @@ function pcFetch(key){var la=key.lat.toFixed(2),lo=key.lon.toFixed(2);key.busy=t
   Promise.all([pcGet('https://api.open-meteo.com/v1/forecast?latitude='+la+'&longitude='+lo+'&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,cloud_cover,pressure_msl,temperature_2m&wind_speed_unit=kn&timeformat=unixtime&past_days=21&forecast_days=3'),
     pcGet('https://marine-api.open-meteo.com/v1/marine?latitude='+la+'&longitude='+lo+'&hourly=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&timeformat=unixtime&past_days=21&forecast_days=3')]).then(function(a){
     key.busy=false;if(PC!==key)return;key.loaded=true;var A=a[0]&&a[0].hourly,M=a[1]&&a[1].hourly;if(!A&&!M){key.err=true;key.d=null;}else{key.err=false;key.d={a:A,m:M};}key.idx=-9;pcRender();draw();});}
-function openPC(lat,lon,name,boatId){var key=PC={lat:lat,lon:lon,name:name||'',boatId:boatId||null,d:null,err:false,idx:-9,loaded:false,open:false,busy:false};pcRender();pcFetch(key);}
+function openPC(lat,lon,name,boatId){wxHintHide();var key=PC={lat:lat,lon:lon,name:name||'',boatId:boatId||null,d:null,err:false,idx:-9,loaded:false,open:false,busy:false};pcRender();pcFetch(key);}
 function closePC(){PC=null;document.getElementById('pc').hidden=true;draw();}
-function pcRender(){var e=document.getElementById('pc');if(!PC){e.hidden=true;return;}e.hidden=false;e.style.bottom=(dockH()+44)+'px';e.className='glass'+(PC.open?' ex':'');
-  var ttl=PC.name?esc(PC.name):L2('Conditions','Conditions')+' · '+Math.abs(PC.lat).toFixed(1)+'°'+(PC.lat>=0?'N':'S')+' '+Math.abs(PC.lon).toFixed(1)+'°'+(PC.lon>=0?'E':'W'),
+function pcRender(){var e=document.getElementById('pc');if(!PC){e.hidden=true;return;}e.hidden=false;e.style.bottom=(dockH()+(document.getElementById('rpBtn').classList.contains('on')?66:44))+'px';e.className='glass'+(PC.open?' ex':'');
+  var ttl=PC.name?L2('Weather at ','M\u00e9t\u00e9o de ')+esc(PC.name):L2('Weather here','M\u00e9t\u00e9o ici')+' · '+Math.abs(PC.lat).toFixed(1)+'°'+(PC.lat>=0?'N':'S')+' '+Math.abs(PC.lon).toFixed(1)+'°'+(PC.lon>=0?'E':'W'),
     h='<h4><span>'+ttl+'</span><button id="pcx" aria-label="Close">×</button></h4>';
   if(!PC.loaded){e.innerHTML=h+'<div class="nd">'+L2('Loading…','Chargement…')+'</div>';return;}
   if(PC.err||!PC.d){e.innerHTML=h+'<div class="nd">'+L2('No data here right now. Try again in a moment.','Pas de données ici pour l’instant. Réessayez dans un instant.')+'</div>';return;}
@@ -888,8 +935,8 @@ function pcRender(){var e=document.getElementById('pc');if(!PC){e.hidden=true;re
   if(pr!=null)add(L2('Pressure','Pression'),f0(pr)+' hPa');
   var cv2=pcAt(M,'ocean_current_velocity',im),cd=pcAt(M,'ocean_current_direction',im);
   if(cv2!=null&&cv2>.3)add(L2('Current','Courant'),f1(cv2/1.852)+' kn'+(cd!=null?' '+CPT[Math.round(cd/22.5)%16]:''));
-  var cs='<span>'+(ws!=null?f0(ws)+' kn'+(wd!=null?' '+CPT[Math.round(wd/22.5)%16]:''):'')+'</span>'+(wh!=null?'<span>'+f1(wh)+' m \u00b7 '+L2(SBN[seaLv(wp!=null?effH(wh,Math.max(3,wp)):wh)][1],SBN[seaLv(wp!=null?effH(wh,Math.max(3,wp)):wh)][2])+'</span>':'')+(rn!=null?'<span>'+(rn>=.1?f1(rn)+' mm/h':L2('dry','sec'))+'</span>':'');
-  if(!PC.open){e.innerHTML='<div class="cs" id="pcT"><b>'+(PC.name?esc(PC.name):L2('Here','Ici'))+'</b>'+cs+'<em>\u25b4</em><button id="pcx" aria-label="Close">\u00d7</button></div>';return;}
+  var cs='<span>'+(ws!=null?L2('Wind ','Vent ')+f0(ws)+' kn'+(wd!=null?' '+CPT[Math.round(wd/22.5)%16]:''):'')+'</span>'+(wh!=null?'<span>'+L2('Waves ','Vagues ')+f1(wh)+' m \u00b7 '+L2(SBN[seaLv(wp!=null?effH(wh,Math.max(3,wp)):wh)][1],SBN[seaLv(wp!=null?effH(wh,Math.max(3,wp)):wh)][2])+'</span>':'')+(rn!=null?'<span>'+(rn>=.1?L2('Rain ','Pluie ')+f1(rn)+' mm/h':L2('No rain','Pas de pluie'))+'</span>':'');
+  if(!PC.open){e.innerHTML='<div class="cs2" id="pcT"><div class="r1"><b>'+(PC.name?L2('Weather at ','M\u00e9t\u00e9o de ')+esc(PC.name):L2('Weather here','M\u00e9t\u00e9o ici'))+'</b><small>'+dayLabel(wtime())+'</small><button id="pcx" aria-label="Close">\u00d7</button></div><div class="r2">'+cs+'<em>'+L2('Details','D\u00e9tails')+' \u25b4</em></div></div>';return;}
   if(!it.length){e.innerHTML=h+'<div class="nd">'+L2('No data here right now.','Pas de données ici.')+'</div>';return;}
   /* 48 h strip: wind, waves, rain, marker at the time on screen */
   var svg='',N=48,Wd=300,Ht=46;
@@ -906,19 +953,23 @@ function drawPin(){if(!PC)return;
     if(need){var wait=PC.busy?1500:Math.max(0,(PC.err?15000:1500)-(Date.now()-PC.lf));if(wait<=0)pcFetch(PC);else if(!PCT){PCT=setTimeout(function(){PCT=0;draw();},wait+50);}}}}
   var x=X(PC.lon),y=Y(PC.lat);ctx.save();ctx.beginPath();ctx.arc(x,y,7,0,6.2832);ctx.fillStyle='rgba(255,106,26,.25)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();ctx.beginPath();ctx.arc(x,y,2.5,0,6.2832);ctx.fillStyle='#ff6a1a';ctx.fill();ctx.restore();
   if(PC.d){var A=PC.d.a,M=PC.d.m,k=(A?pcIdx(A):0)+'|'+(M?pcIdx(M):0);if(k!==PC.idx)pcRender();}}
-document.addEventListener('click',function(e){var t=e.target;if(t.id==='pcx'){closePC();return;}var pt=t.closest&&t.closest('#pcT');if(pt&&PC){PC.open=!PC.open;PC.idx=-9;pcRender();return;}var tgb=t.closest&&t.closest('.tg');if(tgb){var tt=+tgb.dataset.t;if(tt>0)seekTo(tt);return;}if(t.id==='condB'){var b=sel&&boats.filter(function(q){return q.id===sel.id;})[0];if(b)openPC(b.lat,b.lon,b.name,b.id);}});
-function pick(px,py){for(var pi=0;pi<PODS.length;pi++){var P=PODS[pi];if(px>=P.x&&px<=P.x+P.w&&py>=P.y&&py<=P.y+P.h){var pb=boats.filter(function(q){return q.id===P.id;})[0];if(pb){select(pb,false);return;}}}
-  var best=null,bd=30;boats.forEach(function(b){if(!vis(b))return;var d=Math.hypot(X(b.lon)-px,Y(b.lat)-py);if(d<bd){bd=d;best=b;}});if(best){closePC();select(best,false);}else{if(sel)select(null);openPC(myInv(v.my-(py-H/2)/v.k),v.lon+(px-W/2)/v.k);}}
+document.addEventListener('click',function(e){var t=e.target;if(t.id==='pcx'){closePC();return;}var pt=t.closest&&t.closest('#pcT');if(pt&&PC){PC.open=!PC.open;PC.idx=-9;pcRender();return;}var tgb=t.closest&&t.closest('.tg');if(tgb){var tt=+tgb.dataset.t;if(tt>0){seekTo(tt);toast(L2('Showing ','Affichage de ')+dayLabel(tt).replace(/ \u00b7 .*$/,'')+' \u00b7 '+new Date(tt).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','')+L2('. Tap \u201cBack to live\u201d to return.','. Touchez \u00ab Retour au direct \u00bb pour revenir.'),4200);}return;}if(t.id==='condB'){var b=sel&&boats.filter(function(q){return q.id===sel.id;})[0];if(b)openPC(b.lat,b.lon,b.name,b.id);}});
+function pick(px,py){for(var pi=0;pi<PODS.length;pi++){var P=PODS[pi];if(px>=P.x&&px<=P.x+P.w&&py>=P.y&&py<=P.y+P.h){if(P.id==='__more'){hlOpen();return;}var pb=boats.filter(function(q){return q.id===P.id;})[0];if(pb){select(pb,false);return;}}}
+  for(var li=LBLS.length-1;li>=0;li--){var Lb=LBLS[li];if(px>=Lb.x&&px<=Lb.x+Lb.w&&py>=Lb.y&&py<=Lb.y+Lb.h){var lb=boats.filter(function(q){return q.id===Lb.id;})[0];if(lb&&shown(lb)){closePC();select(lb,false);return;}}}
+  var best=null,bd=30;boats.forEach(function(b){if(!shown(b))return;var d=Math.hypot(X(b.lon)-px,Y(b.lat)-py);if(d<bd){bd=d;best=b;}});if(best){closePC();select(best,false);}else{if(sel)select(null);openPC(myInv(v.my-(py-H/2)/v.k),v.lon+(px-W/2)/v.k);}}
 function select(b,center){if(PC&&(!b||PC.boatId!==b.id))closePC();if(!b)CMP='';else if(b.id===CMP)CMP='';cmpMode=false;var a0={lon:v.lon,my:v.my,k:v.k};select0(b,center);if(!rp){if(b&&center!==false){var k2=v.k;v.lon=a0.lon;v.my=a0.my;v.k=a0.k;draw();centerOn(b,k2);}return;}if(b){rp.selMode=true;rp.kSel=v.k;rp.cam={lon:v.lon,my:v.my,k:v.k};if(!rp.playing){compute();followCam(true);draw();}}else rp.selMode=false;}
-function select0(b,center){sel=b?{id:b.id}:null;if(b&&!WIND)loadWind();listOpen=false;selCompact=false;if(b&&center!==false){v.k=Math.max(v.k,11);v.lon=b.lon;v.my=my(b.lat)-110/v.k;}renderDock();draw();}
+function select0(b,center){FC='';RETV=false;sel=b?{id:b.id}:null;if(b&&!WIND)loadWind();listOpen=false;selCompact=false;if(b&&center!==false){v.k=Math.max(v.k,11);v.lon=b.lon;v.my=my(b.lat)-110/v.k;}renderDock();draw();}
 function fit(){
   var l=boats.filter(vis);if(!l.length)return;
   var a=[FIN.lat,48.7,FIN.lon,-2];l.forEach(function(b){a[0]=Math.min(a[0],b.lat);a[1]=Math.max(a[1],b.lat);a[2]=Math.min(a[2],b.lon);a[3]=Math.max(a[3],b.lon);});
-  var top=170,bot=rp?170:110,hv=Math.max(120,H-top-bot),mc=(my(a[0])+my(a[1]))/2;
+  var top=120,bot=rp?170:110,hv=Math.max(120,H-top-bot),mc=(my(a[0])+my(a[1]))/2;
   var kx=(W-48)/(a[3]-a[2]||1),ky=hv/(my(a[1])-my(a[0])||1);
   v.k=Math.max(3,Math.min(60,Math.min(kx,ky)));v.lon=(a[2]+a[3])/2;v.my=mc-(bot-top)/2/v.k;FULLV={lon:v.lon,my:v.my,k:v.k};draw();
 }
 
+function fitList(l){if(!l.length)return;var a=[90,-90,180,-180];l.forEach(function(b){a[0]=Math.min(a[0],b.lat);a[1]=Math.max(a[1],b.lat);a[2]=Math.min(a[2],b.lon);a[3]=Math.max(a[3],b.lon);});
+  var top=120,bot=dockH()+16,hv=Math.max(100,H-top-bot),mc=(my(a[0])+my(a[1]))/2,kx=(W-60)/(a[3]-a[2]||.5),ky=hv/(my(a[1])-my(a[0])||.05),k=Math.max(3,Math.min(24,Math.min(kx,ky)));
+  flyTo((a[2]+a[3])/2,mc-(bot-top)/2/k,k,700);}
 /* dock */
 function km(n){return n==null||isNaN(n)?null:n*1.852;}
 function f1(n){return n==null||isNaN(n)?'--':n.toFixed(1);}
@@ -929,32 +980,45 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp
 function clsName(k){var c=CLASSES.filter(function(x){return x.k===k})[0];return c?c.n:'Other';}
 var bodyEl=document.getElementById('body'),dock=document.getElementById('dock');
 function gapOf(b,lead,i){if(b.fin)return 'Finished '+durStr(durOf(b));if(b.out)return b.st==='RET'?'Retired':'Stopped';return i===0?'Leader':'+'+f0(b.dtf-lead.dtf)+' nm \u00b7 '+f0(km(b.dtf-lead.dtf))+' km';}
-var SQ='';
+var TRF=false;function listTitle(n){return cmpMode?'Compare with\u2026':(RETV?L2('Retired','Abandons')+' \u00b7 '+n:FC?clsName(FC)+' \u00b7 '+L2('ranking','classement')+' \u00b7 '+n:filter!=='ALL'?clsName(filter)+' \u00b7 '+L2('ranking','classement')+' \u00b7 '+n:'All racers \u00b7 '+n);}
+function pctOf(b){if(b.fin)return 100;var tot=b.dtfO>0?3542:hav(SM.lat,SM.lon,FIN.lat,FIN.lon);return Math.max(0,Math.min(100,Math.round((1-b.dtf/tot)*100)));}
+function progCell(x){if(x.fin)return '<span class="s fin">'+L2('Finished','Arriv\u00e9')+'<em>'+durStr(durOf(x))+'</em></span>';
+  if(x.out)return '<span class="s">'+(x.st==='RET'?L2('Retired','Abandon'):L2('Stopped','Arr\u00eat\u00e9'))+'</span>';
+  var p=pctOf(x);return '<span class="s">'+p+'%<i class="bar"><b style="width:'+p+'%"></b></i></span>';}
+var SQ='',DET=lsGet('rdr_det')==='1';
 function nrm(x){return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
-function listRows(){var q=nrm(SQ).split(/\s+/).filter(Boolean),vl=boats.filter(vis),src=q.length?boats.filter(function(x){var t=nrm(x.name+' '+(x.boat||''));return q.every(function(w){return t.indexOf(w)>=0;});}):vl,h='';
-  src.forEach(function(x){var i=vl.indexOf(x),inl=i>=0;h+='<button class="row" data-id="'+esc(x.id)+'" style="--c:'+colB(x)+'"><span class="p">'+(x.sim?'\u00b7':pad(inl?i+1:x.rank||0))+'</span>'+blSvg(x,22)+'<span class="n">'+esc(x.name)+'<small>'+(inl?gapOf(x,vl[0],i):esc(clsName(x.cls))+' \u00b7 P'+x.crank)+'</small></span><span class="g">'+f0(x.dtf)+' nm<br>'+f0(km(x.dtf))+' km</span><span class="s">'+f1(x.sog)+'<u>kn</u><em>'+f1(km(x.sog))+' km/h</em></span></button>';});
+function listRows(){var q=nrm(SQ).split(/\s+/).filter(Boolean),vl=RETV?boats.filter(function(x){return x.ret||x.out;}):FC?boats.filter(function(x){return x.cls===FC;}):boats.filter(vis),src=q.length?boats.filter(function(x){var t=nrm(x.name+' '+(x.boat||''));return q.every(function(w){return t.indexOf(w)>=0;});}):vl,h='';
+  src.forEach(function(x){var i=vl.indexOf(x),inl=i>=0;h+='<button class="row" data-id="'+esc(x.id)+'" style="--c:'+colB(x)+'"><span class="p">'+(x.sim?'\u00b7':pad(inl&&!RETV?i+1:x.rank||0))+'</span>'+blSvg(x,22)+'<span class="n">'+esc(x.name)+'<small>'+esc((x.boat?x.boat+' \u00b7 ':'')+clsName(x.cls))+'</small></span>'+progCell(x)+'<span class="ch">\u203a</span></button>';});
   if(!src.length)h='<div class="nd" style="padding:14px 4px;color:var(--mute)">'+L2('No sailor found','Aucun skipper trouv\u00e9')+'</div>';
   return {h:h,n:src.length};}
 function renderDock(){
-  var ae=document.activeElement;if(listOpen&&ae&&ae.id==='sq')return;
+  updateSum();var ae=document.activeElement;if(listOpen&&ae&&ae.id==='sq')return;
   var sc=bodyEl.querySelector('.strip'),list=bodyEl.querySelector('.list'),sl=sc?sc.scrollLeft:0,st=list?list.scrollTop:0;
   var b=sel&&boats.filter(function(x){return x.id===sel.id;})[0],h='';
   if(b&&!selCompact&&!cmpMode){
     var c=colB(b),vl=boats.filter(vis),pc=Math.max(0,Math.min(100,Math.round((1-b.dtf/(b.dtfO>0?3542:hav(SM.lat,SM.lon,FIN.lat,FIN.lon)))*100))),pc=b.fin?100:pc,eta=(function(){var Tn=rp?rp.t:TL.t1,w=etaWind(b,Tn);if(w)return w;var o=etaOf(b,Tn);return o?'~'+o:null;})();
-    h='<div class="pad"><div class="dtl-h" style="--c:'+c+'">'+blSvg(b,32)+'<h3>'+esc(b.name)+'</h3><button class="x" id="cmp" aria-label="Compare">\u21c4</button><button class="x star" id="fav" aria-label="Favourite">'+(FAV===b.id?'\u2605':'\u2606')+'</button><button class="x" id="xs" aria-label="Close">×</button></div>'+
-    '<p class="sub">'+(b.fin?'<b style="color:var(--hot)">Finished in '+durStr(durOf(b))+'</b> \u00b7 '+L2('start ','d\u00e9part ')+fmtEta(startOf(b))+' \u00b7 ':'')+(b.out?'<b style="color:var(--hot)">'+(b.st==='RET'?'Retired':'Stopped')+'</b> \u00b7 ':'')+(b.boat?esc(b.boat)+' · ':'')+(b.sim?L2('Simulation','Simulation')+' \u00b7 '+esc(clsName(b.cls)):'P'+b.rank+' overall · P'+b.crank+' '+esc(clsName(b.cls)))+(b.d24!=null?' · '+f0(b.d24)+' nm / '+f0(km(b.d24))+' km in 24 h':'')+'</p>'+
-    '<div class="pr'+(b.fin?' fin':'')+'" style="--c:'+c+'"><i><b style="width:'+pc+'%"></b></i>'+pc+'% done'+(b.fin?'<em>Finished '+fmtEta(b.fin)+'</em>':eta?'<em>ETA '+eta+'</em>':'')+'</div>'+cmpRow(b)+'<div class="hero" style="--c:'+c+'"><div class="speed"><b>'+f1(b.sog)+'</b><span>KN</span><span class="kh">'+f1(km(b.sog))+' km/h</span></div>'+dial(b,c)+'</div>'+condRows(b)+windRow(b)+toughRow(b)+
-    '<div class="stats">'+stat('Course',dg(b.cog),'°')+stat('To finish',dg(b.brgF),'°')+stat('Distance',f0(b.dtf),'nm',f0(km(b.dtf))+' km')+stat('VMG',f1(b.vmg),'kn',f1(km(b.vmg))+' km/h')+'</div></div>';
+    h='<div class="pad"><div class="dtl-h" style="--c:'+c+'">'+blSvg(b,32)+'<h3>'+esc(b.name)+'</h3><button class="x" id="xs" aria-label="Stop following">×</button></div>'+
+    '<p class="sub"><span class="fl">● '+L2('Following','Suivi')+'</span> · '+(b.out?'<b style="color:var(--hot)">'+(b.st==='RET'?'Retired':'Stopped')+'</b> · ':'')+(b.boat?esc(b.boat)+' · ':'')+(b.sim?L2('Simulation','Simulation')+' · '+esc(clsName(b.cls)):'P'+b.rank+' overall · P'+b.crank+' '+esc(clsName(b.cls)))+(gapTxt(b)?' · '+gapTxt(b):'')+'</p>'+
+    '<div class="pr'+(b.fin?' fin':'')+'" style="--c:'+c+'"><i><b style="width:'+pc+'%"></b></i>'+(b.fin?L2('Finished in ','Arrivé en ')+durStr(durOf(b)):pc+'% done'+(togoTxt(b)?' · '+togoTxt(b)+' '+L2('to go','restants'):' · '+f0(b.dtf)+' nm '+L2('to go','restants')))+(b.fin?'<em>'+fmtEta(b.fin)+'</em>':eta?'<em>ETA '+eta+'</em>':'')+'</div>'+cmpRow(b)+
+    (b.fin||b.out?'':'<div class="hero" style="--c:'+c+'"><div class="speed"><b>'+f1(b.sog)+'</b><span>KN</span><span class="kh">'+f1(km(b.sog))+' km/h</span></div>'+dial(b,c)+'</div>')+
+    '<div class="ft"><button class="mt" id="condB">'+L2('Weather','Météo')+' ▸</button>'+(DET?'<button class="pl" id="cmp">⇄ '+L2('Compare','Comparer')+'</button><button class="pl" id="fav">'+(FAV===b.id?'★ ':'☆ ')+L2('Favourite','Favori')+'</button>':'')+'<button class="mt det" id="detB" aria-expanded="'+DET+'">'+(DET?L2('Fewer details','Moins de détails')+' ▴':L2('More details','Plus de détails')+' ▾')+'</button></div>'+(DET?'<div class="dt">'+seaRow(b)+windRow(b)+toughRow(b)+
+    '<div class="stats">'+stat(L2('Heading','Cap'),dg(b.cog),'°')+stat(L2('To go','Reste'),f0(b.dtf),'nm')+stat(L2('Closing speed','Vit. d’approche'),f1(b.vmg),'kn')+'</div></div>':'')+'</div>';
   }else if(listOpen){
     var lr=listRows();
-    h='<div class="pad dhd"><h2 id="lh">'+(cmpMode?'Compare with\u2026':'All racers \u00b7 '+lr.n)+'</h2><button class="link" id="bAll">Close</button></div><div class="pad"><input id="sq" class="sq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+L2('Search a sailor or boat\u2026','Chercher un skipper ou un bateau\u2026')+'" value="'+esc(SQ)+'" aria-label="'+L2('Search a sailor','Chercher un skipper')+'"></div><div class="pad list" style="max-height:52vh">'+lr.h;
+    h='<div class="pad dhd"><h2 id="lh">'+listTitle(lr.n)+'</h2><button class="link" id="bAll">Close</button></div><div class="pad"><input id="sq" class="sq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+L2('Search a sailor or boat\u2026','Chercher un skipper ou un bateau\u2026')+'" value="'+esc(SQ)+'" aria-label="'+L2('Search a sailor','Chercher un skipper')+'"></div><div class="pad list" style="max-height:'+((FC||RETV)?'30':'52')+'vh">'+lr.h;
     h+='</div>';
   }else{
     var vl3=boats.filter(vis),vlS=vl3.slice(0,12);
+    if(!b){var TS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8"/></svg>';
+      h='<div class="pad home"><button class="sqb" id="sqB"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l5 5"/></svg>'+L2('Search a sailor or boat…','Chercher un skipper ou un bateau…')+'</button><div class="tros"><button class="tro" data-k="DAY"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>'+L2('Last 24 h','Dernières 24 h')+'</button><button class="tro" data-k="ALL">'+TS+L2('Overall','Général')+'</button>';
+      CLASSES.forEach(function(c){if(boats.some(function(x){return x.cls===c.k;}))h+='<button class="tro" data-k="'+c.k+'" style="--c:var('+c.v+')">'+TS+esc(c.s)+'</button>';});
+      var rn=boats.filter(function(x){return x.ret||x.out;}).length;
+      if(rn)h+='<button class="tro" data-k="RET"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h11l-2 4 2 4H5"/></svg>'+L2('Retired','Abandons')+' \u00b7 '+rn+'</button>';
+      h+='</div></div>';}else{
     h='<div class="pad strip"><span class="sh">'+(b?'Following':'Race order')+'</span>';
-    vlS.forEach(function(x,i){h+='<button class="pill'+(b&&x.id===b.id?' on':'')+(x.out?' out':'')+'" data-id="'+esc(x.id)+'" style="--c:'+colB(x)+'"><span class="p">'+(x.sim?'\u00b7':pad(i+1))+'</span>'+blSvg(x,20)+'<span class="nm">'+(x.id===FAV?'\u2605 ':'')+esc(x.name)+'</span><span class="sp">'+(x.fin?'finished':x.out?(x.st==='RET'?'retired':'stopped'):f1(x.sog)+'<u>kn</u>')+'</span></button>';});
+    vlS.forEach(function(x,i){h+='<button class="pill'+(b&&x.id===b.id?' on':'')+(x.out?' out':'')+'" data-id="'+esc(x.id)+'" style="--c:'+colB(x)+'"><span class="p">'+(x.sim?'\u00b7':pad(i+1))+'</span>'+blSvg(x,20)+'<span class="nm">'+(x.id===FAV?'\u2605 ':'')+esc(x.name)+'</span><span class="sp">'+(x.fin?'finished':x.out?(x.st==='RET'?'retired':'stopped'):pctOf(x)+'%')+'</span></button>';});
     if(b)h+='<button class="pill all" id="favf">'+(FAV===b.id?'\u2605 Favourite':'\u2606 Favourite')+'</button><button class="pill all" id="xsf" aria-label="Stop following">Unfollow</button>';
-    h+='<button class="pill all" id="bAll">All '+vl3.length+'</button></div>';
+    h+='<button class="pill all" id="bAll">All '+vl3.length+'</button></div>';}
   }
   bodyEl.innerHTML=h;
   var sc2=bodyEl.querySelector('.strip'),l2=bodyEl.querySelector('.list');if(sc2)sc2.scrollLeft=sl;if(l2)l2.scrollTop=st;toolsFit();
@@ -987,10 +1051,11 @@ function toughOf(b){var H0=imp[b.id]&&imp[b.id].hist;if(!H0||H0.length<2||!WIND)
       var se=wd&&WAVE?seaAt(la,lo,T):null;if(se){var s0=seaScore(se.he,wd.spd);if(!sc||s0>sc.s)sc={s:s0,he:se.he,h:se.h,p:se.p,v:wd.spd,t:T,lat:la,lon:lo};}}}
   var r=(w||hh)?{sea:sc,wind:w,wave:hh}:null;if(Object.keys(TGH).length>60)TGH={};TGH[key]=r;return r;}
 function toughRow(b){var t=toughOf(b);if(!t)return '';var T=rp?rp.t:TL.t1,out=[];
-  if(t.sea&&t.sea.t<=T)out.push('<button class="mt tg" data-t="'+Math.round(t.sea.t)+'"><b>'+L2('Worst sea ','Pire mer ')+'</b>'+f1(t.sea.h)+' m / '+f0(t.sea.p)+' s \u00b7 '+f0(t.sea.v)+' kn \u00b7 '+dayLabel(t.sea.t)+' \u25b8</button>');
-  if(t.wind&&t.wind.t<=T)out.push('<button class="mt tg" data-t="'+Math.round(t.wind.t)+'">'+L2('Wind ','Vent ')+f0(t.wind.v)+' kn \u00b7 '+dayLabel(t.wind.t)+' \u25b8</button>');
-  if(t.wave&&t.wave.t<=T)out.push('<button class="mt tg" data-t="'+Math.round(t.wave.t)+'">'+L2('Waves ','Vagues ')+f1(t.wave.v)+' m \u00b7 '+dayLabel(t.wave.t)+' \u25b8</button>');
-  return out.length?'<div class="sea" style="flex-wrap:wrap;gap:8px"><span><b>'+L2('Toughest','Plus dur')+'</b> <small>'+L2('(model)','(mod\u00e8le)')+'</small></span>'+out.join('')+'</div>':'';}
+  function bt(m,lab){return '<button class="tgb tg" data-t="'+Math.round(m.t)+'">'+lab+' · '+L2('Day ','Jour ')+dayNo(m.t)+'</button>';}
+  if(t.sea&&t.sea.t<=T)out.push(bt(t.sea,L2('Sea ','Mer ')+f1(t.sea.h)+' m'));
+  if(t.wind&&t.wind.t<=T)out.push(bt(t.wind,L2('Wind ','Vent ')+f0(t.wind.v)+' kn'));
+  if(t.wave&&t.wave.t<=T)out.push(bt(t.wave,L2('Waves ','Vagues ')+f1(t.wave.v)+' m'));
+  return out.length?'<div class="rough"><b>'+L2('Roughest moments','Moments les plus durs')+'</b> <small>'+L2('· tap one to see it in the replay','· touchez pour le voir dans le rejeu')+'</small><div class="rc">'+out.join('')+'</div></div>':'';}
 function drawTough(){if(!sel)return;var b=boats.filter(function(q){return q.id===sel.id;})[0];if(!b||!vis(b))return;var t=toughOf(b);if(!t)return;var T=rp?rp.t:TL.t1,k=0;
   [['sea',t.sea,'#FFD25A',function(m){return f1(m.h)+' m \u00b7 '+f0(m.v)+' kn';}],['wind',t.wind,css['--hot'],function(m){return f0(m.v)+' kn';}],['wave',t.wave,'#8BE6FF',function(m){return f1(m.v)+' m';}]].forEach(function(e){var m=e[1];if(!m||m.t>T)return;if(e[0]!=='sea'&&t.sea&&Math.abs(m.t-t.sea.t)<216e5)return;
     var x=X(m.lon),y=Y(m.lat);if(x<-30||y<-30||x>W+30||y>H+30)return;
@@ -1025,13 +1090,16 @@ function dial(b,c){
   '<g transform="rotate('+(b.cog||0)+' 50 50)"><g transform="translate(50 50) scale(.4)">'+boatSvg(b.cls,c)+'</g></g></svg>';
 }
 bodyEl.addEventListener('focusout',function(e){if(e.target.id==='sq')setTimeout(renderDock,0);});
-bodyEl.addEventListener('input',function(e){if(e.target.id!=='sq')return;SQ=e.target.value;var l=bodyEl.querySelector('.list'),lr=listRows();if(l){l.innerHTML=lr.h;l.scrollTop=0;}var hh=document.getElementById('lh');if(hh&&!cmpMode)hh.textContent='All racers \u00b7 '+lr.n;});
+bodyEl.addEventListener('input',function(e){if(e.target.id!=='sq')return;SQ=e.target.value;var l=bodyEl.querySelector('.list'),lr=listRows();if(l){l.innerHTML=lr.h;l.scrollTop=0;}var hh=document.getElementById('lh');if(hh)hh.textContent=listTitle(lr.n);});
 bodyEl.addEventListener('click',function(e){
   var ae=document.activeElement;if(ae&&ae.id==='sq'&&e.target!==ae)ae.blur();
   var t=e.target.closest('button');if(!t)return;
   if(t.id==='xs'||t.id==='xsf'){select(null);return;}
   if(t.id==='fav'||t.id==='favf'){toggleFav();return;}
-  if(t.id==='bAll'){listOpen=!listOpen;cmpMode=false;SQ='';renderDock();return;}
+  if(t.id==='detB'){DET=!DET;lsSet('rdr_det',DET?'1':'0');renderDock();return;}
+  if(t.id==='sqB'){openSearch();return;}
+  if(t.classList.contains('tro')){var tk=t.dataset.k;if(tk==='DAY'){dayOpen();return;}RETV=tk==='RET';FC=(tk==='ALL'||RETV)?'':tk;listOpen=true;cmpMode=false;SQ='';renderDock();draw();if(RETV||FC)setTimeout(function(){fitList(boats.filter(function(x){return RETV?(x.ret||x.out):x.cls===FC;}));},80);else fit();return;}
+  if(t.id==='bAll'){listOpen=!listOpen;cmpMode=false;SQ='';if(!listOpen){var hadF=FC||RETV;FC='';RETV=false;if(hadF)fit();else draw();}renderDock();return;}
   if(t.id==='cmp'){if(CMP){CMP='';renderDock();draw();}else{cmpMode=true;listOpen=true;renderDock();}return;}
   if(t.id==='cmpx'){CMP='';renderDock();draw();return;}
   if(t.id==='more'){MORE=!MORE;lsSet('rdr_more',MORE?'1':'0');renderDock();return;}
@@ -1041,21 +1109,23 @@ bodyEl.addEventListener('click',function(e){
 /* controls */
 var fEl=document.getElementById('filters');
 function buildFilters(){
+  if(!fEl)return;
   var all=[{k:'ALL',s:'All',v:null}].concat(CLASSES);
   fEl.innerHTML=all.map(function(c){return '<button class="chip glass" data-k="'+c.k+'" aria-pressed="'+(filter===c.k)+'" style="'+(c.v?'--c:var('+c.v+')':'')+'">'+(c.v?'<i></i>':'')+c.s+'</button>';}).join('');
 }
-fEl.addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;filter=b.dataset.k;if(sel){var s=boats.filter(function(x){return x.id===sel.id;})[0];if(s&&!vis(s))sel=null;}buildFilters();renderDock();draw();});
+if(fEl)fEl.addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;filter=b.dataset.k;TRF=false;if(sel){var s=boats.filter(function(x){return x.id===sel.id;})[0];if(s&&!vis(s))sel=null;}buildFilters();renderDock();draw();});
+['wLc','sLc'].forEach(function(i){document.getElementById(i).onclick=function(){document.getElementById('bWind').click();};});
 document.getElementById('bWind').onclick=function(){
   var st=windOn?1:SEA?2:SWL?3:0,nx=[1,2,3,0][st===0?3:st-1]; nx=st===0?1:st===1?2:st===2?3:0;
   if(WBAD&&!WIND&&nx===1){toast(L2('Wind service unavailable ('+(WERR||'?')+'). Trying again\u2026','Service vent indisponible ('+(WERR||'?')+'). Nouvel essai\u2026'));loadWind(true);return;}
   function go(n){windOn=n===1;SEA=n===2;SWL=n===3;lsSet('rdr_wind',windOn?'1':'0');lsSet('rdr_sea',SEA?'1':'0');lsSet('rdr_swell',SWL?'1':'0');SWP.length=0;setWindBtn();if(windOn&&!WIND)loadWind();wStart();draw();
-    toast([L2('Layers off','Calques masqu\u00e9s'),L2('Wind','Vent'),L2('Sea state','\u00c9tat de la mer'),L2('Swell','Houle')][n],1600);}
+    toast([L2('Layers off','Calques masqu\u00e9s'),L2('Wind \u00b7 tap again for sea state','Vent \u00b7 touchez pour l\u2019\u00e9tat de la mer'),L2('Sea state \u00b7 tap again for swell','\u00c9tat de la mer \u00b7 touchez pour la houle'),L2('Swell \u00b7 tap again to turn off','Houle \u00b7 touchez pour masquer')][n],2200);}
   if(nx>=2&&!WAVE){var pw=loadWave(true);if(pw)pw.then(function(){if(WAVE)go(nx);else{toast(L2('Sea data not available yet. Update the GitHub job and run it once.','Donn\u00e9es de mer indisponibles. Mettez \u00e0 jour le job GitHub et lancez-le une fois.'),4500);go(0);}});return;}
   go(nx);};
-var bT=document.getElementById('bTrail');bT.onclick=function(){trails=!trails;bT.setAttribute('aria-pressed',trails);draw();};
-document.getElementById('bFit').onclick=fit;
+document.getElementById('mTrail').onclick=function(){trails=!trails;document.getElementById('mTrailT').firstChild.textContent=trails?'Trails: on':'Trails: off';if(window.T)T(document.getElementById('mTrailT'));draw();};
+document.getElementById('mFit').onclick=function(){mmEl.hidden=true;fit();};
 var modal=document.getElementById('modal'),ta=document.getElementById('ta'),msg=document.getElementById('msg');
-document.getElementById('bData').onclick=function(){modal.hidden=false;};
+document.getElementById('mData').onclick=function(){mmEl.hidden=true;modal.hidden=false;};
 document.getElementById('bClose').onclick=function(){modal.hidden=true;};
 document.getElementById('bDemo').onclick=function(){cancelAnimationFrame(rafId);rp=null;mode='demo';imp={};sel=null;selCompact=false;manual=false;firstLoad=true;document.getElementById('clkL').textContent='Race time';msg.textContent='';tick(true);fit();histRange();updateTL();loadFeed(true);};
 document.getElementById('file').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){ta.value=r.result;};r.readAsText(f);};
@@ -1250,10 +1320,22 @@ function announceArrivals(){if(rp)return;var f=boats.filter(function(b){return b
   if(ARRSEEN)nw=f.filter(function(b){return !ARRSEEN[b.id];});
   ARRSEEN={};f.forEach(function(b){ARRSEEN[b.id]=1;});
   if(nw.length){nw.sort(cmpB);toast(nw.slice(0,2).map(function(b){return b.name+' \u00b7 '+durStr(durOf(b));}).join('  |  ')+(nw.length>2?' +'+(nw.length-2):'')+L2(' finished',' arriv\u00e9'),6000);}}
+function spanTxt(h){if(h<1.5)return L2('about an hour','environ une heure');if(h<36)return L2('about '+Math.round(h)+' h','environ '+Math.round(h)+' h');var d=h/24;return L2('about '+(d<4?d.toFixed(1):Math.round(d))+' days','environ '+(d<4?d.toFixed(1).replace('.',','):Math.round(d))+' jours');}
+function togoTxt(b){if(b.fin||b.out||!(b.d24>60)||!(b.dtf>0))return '';return spanTxt(b.dtf/(b.d24/24));}
+function gapTxt(b){if(b.fin||b.out||!(b.d24>60))return '';var lead=boats.filter(function(x){return x.cls===b.cls&&!x.fin&&!x.out&&!x.sim;}).sort(function(p,q){return p.dtf-q.dtf;})[0];if(!lead||lead.id===b.id)return b.crank===1?L2('leading its class','en t\u00eate de sa cat\u00e9gorie'):'';var h=(b.dtf-lead.dtf)/(b.d24/24);return h<1?'':spanTxt(h)+' '+L2('behind the class leader','derri\u00e8re le leader');}
+var SUMT='';
+function updateSum(){var e=document.getElementById('sub');if(!e||mode!=='imp')return;var real=boats.filter(function(x){return !x.sim;});if(!real.length)return;
+  var fin=real.filter(function(x){return x.fin;}),out=real.filter(function(x){return x.ret||x.out;}).length,sea=real.length-fin.length-out,t;
+  if(fin.length){var w=fin.slice().sort(function(p,q){return p.fin-q.fin;})[0];t=w.name+L2(' won in ',' a gagn\u00e9 en ')+durStr(durOf(w)).replace(/ \d+m$/,'')+' \u00b7 '+fin.length+L2(' finished',' arriv\u00e9s')+' \u00b7 '+sea+L2(' racing',' en course')+' \u00b7 '+out+L2(' retired',' abandons');}
+  else{var ld=real.slice().sort(cmpB)[0];t=ld.name+L2(' leads',' m\u00e8ne')+' \u00b7 '+sea+L2(' racing',' en course')+' \u00b7 '+out+L2(' retired',' abandons');}
+  if(t!==SUMT){SUMT=t;e.textContent=t;}}
 function updateFresh(){var e=document.getElementById('fresh');if(!e)return;
   if(mode!=='imp'||rp||!(TL.t1>0)){if(e.textContent){e.textContent='';e.__t=null;}e.className='';return;}
-  var a=Date.now()-TL.t1,m=Math.max(0,Math.round(a/6e4)),t=m<2?'Updated just now':m<90?'Live \u00b7 '+m+' min ago':'Updated '+Math.round(m/60)+' h ago';
-  var late=a>135*6e4,stale=late||feedErr;if(late&&!feedErr)t=L2('Delayed \u00b7 last position '+Math.round(m/60)+' h ago','Retard \u00b7 derni\u00e8re position il y a '+Math.round(m/60)+' h');if(feedErr)t='Feed unreachable \u00b7 '+t.replace('Updated','last data');
+  var a=Date.now()-TL.t1,hm=new Date(TL.t1).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),
+    t=L2('Updated hourly','Mis \u00e0 jour chaque heure'),stale=false;
+  if(a>3*36e5)t=L2('Waiting for the next update','En attente de la mise \u00e0 jour');
+  if(a>8*36e5)stale=true;
+  if(feedErr){t=L2('Offline \u00b7 showing the last positions ('+hm+')','Hors ligne \u00b7 derni\u00e8res positions ('+hm+')');stale=true;}
   if(e.__t!==t||e.className!==(stale?'stale':'')){e.__t=t;e.textContent=t;e.className=stale?'stale':'';if(window.T)T(e);}}
 setInterval(function(){if(!document.hidden)updateFresh();},30000);
 function loadFeed(force){
@@ -1313,7 +1395,7 @@ setInterval(function(){if(!document.hidden)sizeCheck();},1500);
 if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(function(){readCss();draw();renderDock();},60);});
 new MutationObserver(function(){setTimeout(function(){readCss();draw();},60);}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 buildFilters();compute();readCss();resize();fit();renderDock();loadFeed(true);setInterval(function(){if(!document.hidden)loadFeed(false);},300000);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastOk>12e4)loadFeed(false);});
-trWatch();setLang(LANG);hintShow();
+trWatch();setLang(LANG);wxHintShow();instLater();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 setInterval(function(){if(mode==='demo'&&document.visibilityState==='visible'&&!Object.keys(ptrs).length)tick(false);},1000);
 })();
