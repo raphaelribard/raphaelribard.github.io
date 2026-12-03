@@ -42,7 +42,7 @@ const tob64=u=>btoa(String.fromCharCode(...u));
 const idb=(m,k,v)=>new Promise((res,rej)=>{const o=indexedDB.open("lc-lock",1);o.onupgradeneeded=()=>o.result.createObjectStore("s");
   o.onsuccess=()=>{const s=o.result.transaction("s",m).objectStore("s");const r=m=="readonly"?s.get(k):v===undefined?s.delete(k):s.put(v,k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)};o.onerror=()=>rej(o.error)});
 const lcEl=id=>document.getElementById(id);
-function run(html){document.open();document.write(html);document.close()}
+function run(html){html=html.replace("</head>",'<link rel="apple-touch-icon" href="icon-v2-180.png"><link rel="manifest" href="manifest.webmanifest"></head>');document.open();document.write(html);document.close()}
 window.lockApp=async()=>{try{await idb("readwrite","key")}catch(e){}location.reload()};
 window.removeApp=async()=>{try{await idb("readwrite","key");await idb("readwrite","app")}catch(e){}location.reload()};
 const derive=async(pw,salt,iter,usage)=>{
